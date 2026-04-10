@@ -35,6 +35,8 @@ pub enum SlashCommand {
     Compare { provider1: Option<String>, provider2: Option<String>, prompt: String },
     /// Show semantic cache stats, or clear the cache.
     Cache { subcommand: Option<String> },
+    Commit { message: Option<String> },
+    Diff { staged: bool },
     Unknown(String),
 }
 
@@ -77,6 +79,13 @@ impl SlashCommand {
             "cache" => SlashCommand::Cache {
                 subcommand: arg.map(|a| a.trim().to_lowercase()),
             },
+            "commit" => SlashCommand::Commit { message: arg.map(str::to_owned) },
+            "diff" => {
+                let staged = arg
+                    .map(|a| matches!(a.to_lowercase().as_str(), "--staged" | "--cached" | "staged" | "cached"))
+                    .unwrap_or(false);
+                SlashCommand::Diff { staged }
+            }
             other => SlashCommand::Unknown(other.to_owned()),
         };
         Some(cmd)
@@ -87,6 +96,7 @@ impl SlashCommand {
         vec![
             "help", "status", "compact", "model", "permissions", "config",
             "memory", "clear", "cost", "fork", "forks", "restore", "compare", "cache",
+            "commit", "diff",
         ]
     }
 
@@ -107,6 +117,8 @@ impl SlashCommand {
             SlashCommand::Restore { .. }    => "Restore the session to a previous fork point",
             SlashCommand::Compare { .. }    => "Send the same prompt to two providers and compare",
             SlashCommand::Cache { .. }      => "Show semantic cache stats; '/cache clear' to wipe",
+            SlashCommand::Commit { .. }     => "Stage all changes and create a git commit",
+            SlashCommand::Diff { .. }       => "Show the current git diff (--staged for index diff)",
             SlashCommand::Unknown(_)        => "Unknown command",
         }
     }
@@ -189,6 +201,8 @@ impl SlashCommandRegistry {
             SlashCommandEntry { name: "restore",     description: "Restore to a fork point",                 usage: "/restore <id>",               aliases: vec![] },
             SlashCommandEntry { name: "compare",     description: "Compare two providers side-by-side",      usage: "/compare [p1] [p2] <prompt>", aliases: vec![] },
             SlashCommandEntry { name: "cache",       description: "Show semantic cache stats / clear",       usage: "/cache [clear]",              aliases: vec![] },
+            SlashCommandEntry { name: "commit", description: "Stage all & commit (auto-message if omitted)", usage: "/commit [message]", aliases: vec![] },
+            SlashCommandEntry { name: "diff",   description: "Show git diff of current changes",              usage: "/diff [--staged]",  aliases: vec![] },
         ];
         Self { commands }
     }
@@ -310,7 +324,7 @@ mod tests {
 
     #[test]
     fn all_commands_count() {
-        assert_eq!(SlashCommand::all_commands().len(), 14);
+        assert_eq!(SlashCommand::all_commands().len(), 16);
     }
 
     #[test]
@@ -370,6 +384,8 @@ mod tests {
             SlashCommand::Restore { fork_id: "1".into() },
             SlashCommand::Compare { provider1: None, provider2: None, prompt: "t".into() },
             SlashCommand::Cache { subcommand: None },
+            SlashCommand::Commit { message: None },
+            SlashCommand::Diff { staged: false },
             SlashCommand::Unknown("xyz".into()),
         ];
         for v in &variants {

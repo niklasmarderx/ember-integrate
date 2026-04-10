@@ -464,7 +464,7 @@ impl PromptComplexityAnalyzer {
 /// use ember_llm::router::CascadeRouter;
 /// use ember_llm::{CompletionRequest, Message};
 ///
-/// # async fn example() -> anyhow::Result<()> {
+/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// let router = CascadeRouter::new();
 /// // router.register("anthropic", Arc::new(provider));
 /// let _req = CompletionRequest::new("auto")

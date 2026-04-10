@@ -422,6 +422,7 @@ fn handle_slash(
     tracker: &SessionUsageTracker,
     current_model: &str,
     registry: Option<&ToolRegistry>,
+    git_repo_path: Option<&str>,
 ) -> SlashOutcome {
     match cmd {
         SlashCommand::Help => {
@@ -536,6 +537,39 @@ fn handle_slash(
             subcommand: subcommand.clone(),
         },
 
+
+        // -- Git /commit and /diff --
+        SlashCommand::Commit { message } => {
+            let repo = git_repo_path.map(std::path::Path::new);
+            let msg = message.clone().unwrap_or_else(|| "chore(ember): manual commit via /commit".to_owned());
+            println!("{} Committing: {}", "[git]".bright_yellow(), msg.bright_cyan());
+            let result = tokio::task::block_in_place(|| {
+                tokio::runtime::Handle::current().block_on(async {
+                    let git = ember_tools::GitTool::new();
+                    let _ = git.add(&["-A"], repo).await;
+                    git.commit(&msg, repo).await
+                })
+            });
+            match result {
+                Ok(out) => println!("{}", out.trim().bright_green()),
+                Err(e)  => println!("{} {}", "[git error]".bright_red(), e),
+            }
+            SlashOutcome::Continue
+        }
+        SlashCommand::Diff { staged } => {
+            let repo = git_repo_path.map(std::path::Path::new);
+            let result = tokio::task::block_in_place(|| {
+                tokio::runtime::Handle::current().block_on(async {
+                    ember_tools::GitTool::new().diff(*staged, None, repo).await
+                })
+            });
+            match result {
+                Ok(diff) if diff.trim().is_empty() => println!("{}", "No changes.".dimmed()),
+                Ok(diff) => println!("{}", diff),
+                Err(e)   => println!("{} {}", "[git error]".bright_red(), e),
+            }
+            SlashOutcome::Continue
+        }
         SlashCommand::Unknown(name) => {
             match name.as_str() {
                 "tools" => {
@@ -716,6 +750,8 @@ async fn agent_interactive(
     let mut active_model = model.to_owned();
     let mut tracker      = SessionUsageTracker::new(&active_model);
     let sem_cache        = new_semantic_cache();
+    let git_repo_path_buf: Option<String> = config.git.repo_path.clone();
+    let git_repo_path: Option<&str> = git_repo_path_buf.as_deref();
 
     loop {
         print!("{} ", "You:".bright_green().bold());
@@ -726,7 +762,7 @@ async fn agent_interactive(
 
         if input.starts_with('/') {
             if let Some(cmd) = SlashCommand::parse(input) {
-                match handle_slash(&cmd, &history, &tracker, &active_model, Some(&registry)) {
+                match handle_slash(&cmd, &history, &tracker, &active_model, Some(&registry), git_repo_path) {
                     SlashOutcome::Exit => { println!("{}", "Goodbye!".bright_yellow()); break; }
                     SlashOutcome::SwitchModel(m) => {
                         active_model = m;
@@ -923,7 +959,7 @@ async fn interactive_chat(
 
         if input.starts_with('/') {
             if let Some(cmd) = SlashCommand::parse(input) {
-                match handle_slash(&cmd, &history, &tracker, &active_model, None) {
+                match handle_slash(&cmd, &history, &tracker, &active_model, None, None) {
                     SlashOutcome::Exit => { println!("{}", "Goodbye!".bright_yellow()); break; }
                     SlashOutcome::SwitchModel(m) => {
                         active_model = m;
