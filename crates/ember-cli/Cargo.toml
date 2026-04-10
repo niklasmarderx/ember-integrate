@@ -1,0 +1,25 @@
+[package]
+name = "ember-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "ember"
+path = "src/main.rs"
+
+[dependencies]
+ember-core    = { path = "../ember-core" }
+ember-llm     = { path = "../ember-llm", features = ["openai", "ollama"] }
+ember-tools   = { path = "../ember-tools", features = ["shell", "filesystem", "web", "git"] }
+ember-storage = { path = "../ember-storage" }
+
+tokio      = { workspace = true }
+futures    = { workspace = true }
+serde      = { workspace = true }
+serde_json = { workspace = true }
+anyhow     = { workspace = true }
+tracing    = { workspace = true }
+colored    = { workspace = true }
+dirs       = { workspace = true }
+clap       = { version = "4.5", features = ["derive"] }

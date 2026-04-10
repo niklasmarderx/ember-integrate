@@ -1,0 +1,25 @@
+[package]
+name = "ember-tools"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["shell", "filesystem", "web", "git"]
+shell = []
+filesystem = []
+web = []
+git = []
+
+[dependencies]
+ember-llm   = { path = "../ember-llm" }
+tokio       = { workspace = true, features = ["process", "fs"] }
+async-trait = { workspace = true }
+serde       = { workspace = true }
+serde_json  = { workspace = true }
+thiserror   = { workspace = true }
+anyhow      = { workspace = true }
+tracing     = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
